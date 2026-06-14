@@ -11,13 +11,13 @@
 	<key>stripSwiftSymbols</key>
 	<true/>
 	<key>teamID</key>
-	<string>YOUR_APPLE_TEAM_ID</string>
+	<string>6GL9NKHVDK</string>
 	<key>uploadSymbols</key>
 	<true/>
 	<key>provisioningProfiles</key>
 	<dict>
-		<key>YOUR_APP_BUNDLE_ID</key>
-		<string>YOUR_PROVISIONING_PROFILE_NAME</string>
+		<key>com.hikuzawa.focus-sound-mixer</key>
+		<string>App Store Profile</string>
 	</dict>
 </dict>
 </plist>
