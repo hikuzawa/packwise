@@ -13,6 +13,12 @@ jobs:
     runs-on: macos-latest
 
     steps:
+      # 0. Xcodeバージョンの確認
+      - name: Show Xcode Versions
+        run: |
+          ls -d /Applications/Xcode*
+          xcodebuild -version
+
       # 1. コードのチェックアウト
       - name: Checkout repository
         uses: actions/checkout@v3
