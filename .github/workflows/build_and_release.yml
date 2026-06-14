@@ -54,16 +54,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Setup Ruby (for Fastlane)
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.0'
-          bundler-cache: true
-          working-directory: android
 
-      - name: Install Bundler dependencies
-        run: bundle install
-        working-directory: android
 
       # Google Play Console用の認証情報を書き出し
       - name: Decrypt Play Store JSON Key
@@ -71,7 +62,7 @@ jobs:
 
       # ストア配信用AABビルド & アップロード
       - name: Run Fastlane (Release Internal)
-        run: bundle exec fastlane release_internal
+        run: fastlane release_internal
         working-directory: android
         env:
           # アプリ署名用のキーストア情報（必要に応じて設定）
@@ -94,16 +85,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Setup Ruby (for Fastlane)
-        uses: ruby/setup-ruby@v1
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
         with:
-          ruby-version: '3.0'
-          bundler-cache: true
-          working-directory: ios
-
-      - name: Install Bundler dependencies
-        run: bundle install
-        working-directory: ios
+          xcode-version: latest-stable
 
       # Apple証明書同期 (Match) 用のSSH秘密鍵などをセットアップ
       - name: Setup SSH Key for Git (Match Repository)
@@ -113,7 +98,7 @@ jobs:
 
       # TestFlight配信用IPAビルド & アップロード
       - name: Run Fastlane (Release TestFlight)
-        run: bundle exec fastlane release_testflight
+        run: fastlane release_testflight
         working-directory: ios
         env:
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }} # 証明書暗号化キー
