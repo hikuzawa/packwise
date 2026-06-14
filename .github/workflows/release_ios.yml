@@ -13,10 +13,10 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      # 0. Xcodeバージョンの確認
-      - name: Show Xcode Versions
+      # 0. Xcodeバージョンの選択
+      - name: Select Xcode Version
         run: |
-          ls -d /Applications/Xcode*
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
 
       # 1. コードのチェックアウト
