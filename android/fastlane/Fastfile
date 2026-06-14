@@ -1,0 +1,41 @@
+# android/fastlane/Fastfile
+# Android用の自動ビルド＆リリースフローを定義します。
+
+default_platform(:android)
+
+platform :android do
+  desc "静的解析とユニットテストを実行します"
+  lane :test do
+    Dir.chdir("../..") do
+      sh("flutter analyze")
+      sh("flutter test")
+    end
+  end
+
+  desc "Google Playの「内部テスト」トラックにビルド（AAB）をアップロードします"
+  lane :release_internal do
+    # 1. テストを実行
+    test
+
+    # 2. FlutterでAndroid用App Bundle（AAB）をビルド
+    Dir.chdir("../..") do
+      sh("flutter build appbundle --release")
+    end
+
+    # 3. Google Play Consoleにアップロード
+    upload_to_play_store(
+      track: 'internal',
+      aab: '../build/app/outputs/bundle/release/app-release.aab',
+      skip_upload_metadata: false, # メタデータ（説明文等）も同時にアップロード
+      skip_upload_images: false    # スクリーンショット画像も同時にアップロード
+    )
+  end
+
+  desc "ストア提出用のメタデータとスクリーンショットをローカルにダウンロードします"
+  lane :download_store_assets do
+    supply(
+      metadata_path: "./metadata",
+      download_images: true
+    )
+  end
+end

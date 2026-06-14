@@ -1,0 +1,52 @@
+# ios/fastlane/Fastfile
+# iOS用の自動証明書管理、ビルド、TestFlightデプロイフローを定義します。
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Appleの証明書とプロビジョニングプロファイルを自動的に同期・取得します (Match)"
+  lane :sync_certificates do
+    setup_ci # CI環境（GitHub Actionsなど）での実行時にキーチェーンをセットアップ
+    match(
+      type: "appstore",
+      readonly: is_ci # CI上では読み取り専用で実行
+    )
+  end
+
+  desc "静的解析とテストを実行します"
+  lane :test do
+    Dir.chdir("../..") do
+      sh("flutter analyze")
+      sh("flutter test")
+    end
+  end
+
+  desc "TestFlightにベータビルドをアップロードします"
+  lane :release_testflight do
+    # 1. 証明書の同期
+    sync_certificates
+
+    # 2. テストの実行
+    test
+
+    # 3. FlutterでiOS用のアーカイブ (ipa) をビルド
+    Dir.chdir("../..") do
+      sh("flutter build ipa --release --export-options-plist=ios/Runner/ExportOptions.plist")
+    end
+
+    # 4. App Store ConnectのTestFlightにアップロード
+    upload_to_testflight(
+      ipa: "../build/ios/ipa/flutter_template_project.ipa",
+      skip_waiting_for_build_processing: true # アップロード完了後の処理待ちをスキップ（CI実行時間節約）
+    )
+  end
+
+  desc "App Store Connectからメタデータとスクリーンショットをローカルにダウンロードします"
+  lane :download_store_assets do
+    deliver(
+      force: true,
+      skip_binary_upload: true,
+      run_precheck_before_submit: false
+    )
+  end
+end

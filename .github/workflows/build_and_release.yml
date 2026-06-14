@@ -1,0 +1,123 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # GitHub上で手動実行を可能にする
+
+jobs:
+  # 1. 静的解析とテストの実行ジョブ
+  lint_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static Analysis
+        run: flutter analyze
+
+      - name: Run Tests
+        run: flutter test
+
+  # 2. Androidのビルドおよびデプロイジョブ
+  build_and_deploy_android:
+    needs: lint_and_test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Setup Ruby (for Fastlane)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+          bundler-cache: true
+          working-directory: android
+
+      - name: Install Bundler dependencies
+        run: bundle install
+        working-directory: android
+
+      # Google Play Console用の認証情報を書き出し
+      - name: Decrypt Play Store JSON Key
+        run: echo "${{ secrets.PLAY_STORE_JSON_KEY }}" > android/fastlane/google-play-api-key.json
+
+      # ストア配信用AABビルド & アップロード
+      - name: Run Fastlane (Release Internal)
+        run: bundle exec fastlane release_internal
+        working-directory: android
+        env:
+          # アプリ署名用のキーストア情報（必要に応じて設定）
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  # 3. iOSのビルドおよびデプロイジョブ
+  build_and_deploy_ios:
+    needs: lint_and_test
+    runs-on: macos-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Setup Ruby (for Fastlane)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Install Bundler dependencies
+        run: bundle install
+        working-directory: ios
+
+      # Apple証明書同期 (Match) 用のSSH秘密鍵などをセットアップ
+      - name: Setup SSH Key for Git (Match Repository)
+        uses: webfactory/ssh-agent@v0.7.0
+        with:
+          ssh-private-key: ${{ secrets.MATCH_GIT_PRIVATE_KEY }}
+
+      # TestFlight配信用IPAビルド & アップロード
+      - name: Run Fastlane (Release TestFlight)
+        run: bundle exec fastlane release_testflight
+        working-directory: ios
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }} # 証明書暗号化キー
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER }}
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.ASC_API_KEY_CONTENT }}
+          is_ci: true

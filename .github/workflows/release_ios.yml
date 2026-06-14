@@ -1,0 +1,89 @@
+name: iOS Auto Release to App Store
+
+on:
+  push:
+    branches:
+      - main
+  # GitHubコンソールから手動での実行も可能にします
+  workflow_dispatch:
+
+jobs:
+  release-ios:
+    name: Build & Release iOS App to TestFlight
+    runs-on: macos-latest
+
+    steps:
+      # 1. コードのチェックアウト
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      # 2. Java環境のセットアップ (一部のFlutterツールやAndroid共有で必要となる場合があるため)
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      # 3. Flutter SDKのインストール
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      # 4. 依存パッケージの解決
+      - name: Install dependencies
+        run: flutter pub get
+
+      # 5. iOS 証明書 (p12) と プロビジョニングプロファイル (mobileprovision) のセットアップ
+      # GitHub Secrets に暗号化した証明書を登録しておくことで、ビルドマシンへインポートします
+      - name: Install Apple Certificate and Provisioning Profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_BASE64 }}
+          KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+        run: |
+          # 変数定義
+          CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
+          PP_PATH=$RUNNER_TEMP/build_profile.mobileprovision
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          # Base64で暗号化されたシークレットからファイルをデコード復元
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode --output "$CERTIFICATE_PATH"
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode --output "$PP_PATH"
+
+          # 一時的なキーチェーンを作成してインポート
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security default-keychain -s "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          # 証明書をキーチェーンへインポート
+          security import "$CERTIFICATE_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          # プロビジョニングプロファイルを配置
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
+
+      # 6. リリース用 IPA パッケージのビルド
+      # --export-options-plist を指定して証明書を指定します
+      - name: Build iOS IPA
+        run: |
+          flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
+
+      # 7. App Store Connect (TestFlight) へのアップロード
+      # AppleのAPIキー（Secretsから取得）を使って認証し、ipaをアップロードします
+      - name: Upload to App Store Connect / TestFlight
+        env:
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_KEY_ISSUER: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER }}
+          API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          # APIキーファイルを一時生成して xcrun altool または notarytool でアップロード
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo -n "$API_KEY_CONTENT" > ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8
+
+          # ipaファイルのパスを取得してアップロード実行
+          IPA_PATH=$(find build/ios/ipa -name "*.ipa")
+          xcrun altool --upload-app -f "$IPA_PATH" -t ios --apiKey "$API_KEY_ID" --apiIssuer "$API_KEY_ISSUER"
