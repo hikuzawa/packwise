@@ -1,0 +1,45 @@
+name: Initialize App on App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'App Bundle ID (e.g. com.example.app)'
+        required: true
+      app_name:
+        description: 'App Name for App Store'
+        required: true
+
+jobs:
+  init_app:
+    runs-on: macos-latest
+    steps:
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+
+      - name: Install Fastlane
+        run: gem install fastlane
+
+      - name: Create App ID and Provisioning Profile
+        env:
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID || secrets.ASC_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER || secrets.ASC_API_KEY_ISSUER }}
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT || secrets.ASC_API_KEY_CONTENT }}
+        run: |
+          mkdir -p fastlane
+          # fastlane produce: Developer PortalとApp Store Connectにアプリ枠を作成
+          fastlane produce -u "" -a "${{ github.event.inputs.bundle_id }}" --app_name "${{ github.event.inputs.app_name }}" --language "Japanese"
+          
+          # fastlane sigh: 新しいアプリ専用のProvisioning Profileを作成・ダウンロード
+          fastlane sigh --app_identifier "${{ github.event.inputs.bundle_id }}" --force
+          
+          # 生成された .mobileprovision ファイルを Base64 エンコード
+          base64 -i *.mobileprovision -o profile_base64.txt
+
+      - name: Upload Profile Base64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile_base64
+          path: profile_base64.txt
