@@ -1,76 +1,52 @@
 # 成果報告書 (Walkthrough) - PackWise
 
-本ドキュメントは、スマート旅行パッキング＆重量シミュレーターアプリ **PackWise** の開発実績およびテスト検証結果をまとめた報告書です。
+スマート旅行パッキング＆重量シミュレーターアプリ **PackWise** の UI/UX 全面リデザイン（「スマート・トラベルギア＆搭乗券」コンセプト）およびテスト検証内容のまとめです。
 
 ---
 
-## 1. 実装の概要
+## 1. リデザイン概要（ブランチ: `feat/ui-redesign`）
 
-本プロジェクトでは、LCCなどの重量制限にシビアな旅行者に向け、完全ローカル（オフライン）で動作するパッキング・重量シミュレーター「PackWise」を実装しました。
-
-主要な実装内容:
-*   **オフラインDB (Hive) の統合**: 高速で軽量なNoSQLデータベースであるHiveを採用し、ビルドエラーのリスクや設定の手間を省くため、カスタムの `TypeAdapter` を手動実装して登録しました。
-*   **持ち物リストの自動生成**: 旅行作成時に入力された「旅行日数」「目的（観光、ビジネス、アウトドア）」「気候（常夏、寒冷、温帯）」の組み合わせを判定し、最適な初期持ち物チェックリストを自動的に構成するロジックを開発しました。
-*   **重量ゲージと警告表示**: 航空会社の制限重量に対するパッキング済み荷物の総重量割合を、進捗ゲージで直感的に可視化。制限重量をオーバーした際には、視覚的なアラートで警告する仕組みを導入しました。
-
----
-
-## 2. 変更・新規作成ファイル一覧
-
-### 2.1. データモデル
-*   **[NEW] [packing_item.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/models/packing_item.dart)**
-    *   持ち物データ構造（ID、名称、カテゴリ、1個あたり重量、個数、パッキング済みフラグ）を定義。手動シリアライズ用アダプターを同梱。
-*   **[NEW] [trip.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/models/trip.dart)**
-    *   旅行プランデータ構造（ID、旅行名、出発日、日数、目的、気候、制限重量、持ち物リスト）を定義。手動シリアライズ用アダプターを同梱。
-
-### 2.2. データベース・状態管理
-*   **[NEW] [db_service.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/services/db_service.dart)**
-    *   Hive DBの初期化、カスタムアダプター登録、ボックスのオープン、データの保存と読み込みなどを担うサービス。
-*   **[NEW] [trip_provider.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/providers/trip_provider.dart)**
-    *   `ChangeNotifier` による状態管理。旅行情報やアイテム状態のCRUDと、ルールに基づいた初期アイテムの自動生成（気候や目的に応じた衣類や装備など）を制御。
-
-### 2.3. 画面UI
-*   **[NEW] [trip_list_screen.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/screens/trip_list_screen.dart)**
-    *   旅行プラン一覧画面。各旅行の総重量、制限重量、パッキング完了進捗率をプレビュー。
-*   **[NEW] [create_trip_screen.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/screens/create_trip_screen.dart)**
-    *   新規旅行の作成フォーム。期間、目的、気候、重量制限を設定可能。
-*   **[NEW] [trip_detail_screen.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/src/screens/trip_detail_screen.dart)**
-    *   パッキングチェックリスト画面。カテゴリ（衣類/ガジェット/アメニティ等）でフィルタ表示。総重量メーターのリアルタイム更新、アイテムの追加/編集/削除に対応。
-
-### 2.4. 設定とその他
-*   **[MODIFY] [main.dart](file:///c:/Users/81801/Documents/dev/app/packwise/lib/main.dart)**
-    *   アプリ起動時のHiveおよび言語設定初期化、`TripProvider` のマルチプロバイダー設定、カラーパレット（ダークネイビー・ブルー）を適用したMaterialAppの設定。
+- **カラーシステム**: オーシャンブルー `#0E6BA8` / ウォームサンド `#F7F6F2` / カード白 `#FFFFFF` / 本文 `#1A222C` / 補助 `#637080` / トラベルミント `#1A936F` / コーラルレッド `#E05A47`
+- **ナビゲーション**: 下部 3 タブ（`旅行` / `テンプレート` / `設定`）の `MainShellScreen`（`IndexedStack`）
+- **収益化（案A）**: 文脈連動ネイティブ PR カード（**じゃらん** 旅行予約 ＋ **Amazon** 軽量化ギア検索リンク）と **PackWise Pro（買い切り ¥480）**。全 PR カードに `PR` バッジを明記し、Pro 有効時は完全非表示。
+- **バックアップ**: **CSV 専用**（UTF-8 BOM 付き RFC 4180 形式、`path_provider` ＋ `share_plus` 共有シート）。
+- **既存互換**: Hive 手動 `TypeAdapter`（`PackingItem`=0, `Trip`=1）および `DbService` / `TripProvider` の既存公開APIを維持。
 
 ---
 
-## 3. テストと品質検証
+## 2. 主な追加・更新ファイル
 
-### 3.1. ユニットテスト
-モック用の `FakeDbService` を利用し、`test/trip_provider_test.dart` を新規作成しました。以下の機能をテストコードで検証しています。
-1.  **旅行の作成と自動アイテム生成テスト**: 期間、気候、目的に基づいて、想定通りの持ち物チェックリストが自動生成され、Hiveに保存されるか。
-2.  **旅行の削除テスト**: リストおよびDBから正常に旅行データが消去されるか。
-3.  **持ち物アイテムの操作テスト**: アイテムの追加、編集、削除、およびチェック状態（パッキング完了）のトグル切り替えが動作し、総重量の計算値が連動して変わるか。
+### テーマ・プリセット・モデル
+- `lib/src/theme/app_theme.dart`: カラートークン・Material 3 ライトテーマ・等幅数字ヘルパー
+- `lib/src/data/presets.dart`: カテゴリ・目的4種・気候4種・重量制限4種・アイテム重量目安8種・スターターテンプレート3件（`国内1泊出張` 3.8kg / `海外LCC 7kg` 6.2kg / `防災リュック` 5.1kg）
+- `lib/src/models/packing_template.dart`: `PackingTemplate` モデル＆手動 Hive アダプター（`typeId: 2`）
+- `lib/src/models/app_settings.dart`: `WeightUnit`（`g/kg` ⇄ `lb/oz`）・既定制限・ハプティクス・Pro 状態
 
-*   **実行結果**:
-    ```bash
-    flutter test
-    ...
-    00:00 +0: TripProvider Tests addTrip should generate default items and save to DB
-    00:00 +1: TripProvider Tests deleteTrip should remove trip from list and DB
-    00:00 +2: TripProvider Tests addItem, updateItem, and deleteItem should manipulate items correctly
-    00:00 +3: All tests passed!
-    ```
+### サービス・状態管理
+- `lib/src/services/csv_service.dart`: UTF-8 BOM 付き RFC 4180 CSV 生成・共有書き出し
+- `lib/src/services/affiliate_service.dart`: じゃらん・Amazon キーワード検索 URL 生成（固定価格/画像キャッシュなし）
+- `lib/src/services/template_service.dart` / `lib/src/services/settings_service.dart` / `lib/src/services/haptic_service.dart`
+- `lib/src/providers/trip_provider.dart`: 集計拡張 `TripMetrics`、`updateItemCount`、`updateWeightLimit`、`createTripFromTemplate`、`帰省`/`涼しい`/`出張` の自動生成ルール追加
+- `lib/src/providers/template_provider.dart` / `lib/src/providers/settings_provider.dart`
 
-### 3.2. 静的解析
-`flutter analyze` を実行し、問題が一切検出されないことを確認しました（最新Flutterの非推奨メンバ `DropdownButtonFormField.value` は `initialValue` に置き換え修正済み）。
-*   **実行結果**:
-    ```bash
-    flutter analyze
-    Analyzing packwise...
-    No issues found!
-    ```
+### 画面・コンポーネント
+- `lib/main.dart`: `MultiProvider`・`AppTheme.lightTheme`・`MainShellScreen`
+- `lib/src/screens/main_shell_screen.dart`
+- `lib/src/screens/trip_list_screen.dart` + `lib/src/widgets/boarding_pass_hero_card.dart`
+- `lib/src/screens/trip_detail_screen.dart` + `lib/src/widgets/progress_ring.dart` + `lib/src/widgets/weight_gauge_bar.dart`
+- `lib/src/screens/create_trip_screen.dart` + `lib/src/widgets/weight_limit_sheet.dart`
+- `lib/src/screens/templates_screen.dart`
+- `lib/src/screens/settings_screen.dart` + `lib/src/widgets/pro_upgrade_card.dart`
+- `lib/src/widgets/add_item_sheet.dart`
+- `lib/src/widgets/affiliate_pr_cards.dart`
+- `ios/Runner/Info.plist`: 表示名を `PackWise` へ変更、`LSApplicationQueriesSchemes` 追加
 
 ---
 
-## 4. 総括
-本開発により、ユーザーが最も必要とする「オフラインでの重量計算」「旅行タイプごとの持ち物自動提案」を高い品質（静的解析・テスト100%パス）で実装完了しました。AdMobやFirebaseへのトラッキング構成も維持しており、いつでもビルド・デプロイ可能な状態です。
+## 3. テスト・検証
+- `test/trip_provider_test.dart`: 既存テストを維持
+- `test/csv_service_test.dart`: CSV BOM・RFC 4180 エスケープ・空アイテム旅行テスト
+- `test/redesign_logic_test.dart`: スターターテンプレート重量・個数ステッパー・単位変換・PR URL 生成テスト
+- `test/widget_redesign_test.dart`: 3タブ遷移・CSV表記（JSONなし）・Pro切替でPR非表示・未完了フィルタ・1タップ重量プリセット・旅行作成遷移テスト
+
+GitHub Actions（`build_and_release.yml` の `lint_and_test` ジョブ）で `flutter pub get` / `flutter analyze` / `flutter test` を検証します。

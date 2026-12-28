@@ -1,257 +1,569 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../providers/trip_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../models/app_settings.dart';
 import '../models/trip.dart';
+import '../providers/settings_provider.dart';
+import '../providers/template_provider.dart';
+import '../providers/trip_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/affiliate_pr_cards.dart';
+import '../widgets/boarding_pass_hero_card.dart';
 import 'create_trip_screen.dart';
 import 'trip_detail_screen.dart';
 
-/// 登録されている旅行の一覧を表示する画面。
+/// 旅行一覧（ホーム）画面（画面1 & 画面7準拠）。
 class TripListScreen extends StatelessWidget {
   const TripListScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('yyyy/MM/dd');
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('PackWise - 旅行一覧'),
-      ),
-      body: Consumer<TripProvider>(
-        builder: (context, provider, child) {
-          final trips = provider.trips;
+      body: SafeArea(
+        bottom: false,
+        child: Consumer3<TripProvider, SettingsProvider, TemplateProvider>(
+          builder: (context, tripProvider, settingsProvider, templateProvider, _) {
+            final trips = tripProvider.trips;
+            final settings = settingsProvider.settings;
 
-          if (trips.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.luggage, size: 80, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  const Text(
-                    '登録されている旅行がありません',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '右下のボタンから新しい旅行を追加しましょう！',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => const CreateTripScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.add),
-                    label: const Text('旅行を追加する'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            itemCount: trips.length,
-            padding: const EdgeInsets.all(12),
-            itemBuilder: (context, index) {
-              final trip = trips[index];
-              
-              // パッキング進捗の集計 (個数ベース)
-              int totalCount = 0;
-              int packedCount = 0;
-              int totalWeight = 0;
-              for (var item in trip.items) {
-                totalCount += item.count;
-                if (item.isPacked) {
-                  packedCount += item.count;
-                }
-                totalWeight += item.count * item.weightGrams;
-              }
-
-              final progress = totalCount == 0 ? 0.0 : packedCount / totalCount;
-              final progressPercent = (progress * 100).toInt();
-
-              // 重量制限オーバーチェック
-              final isOverWeight = trip.weightLimitGrams > 0 && totalWeight > trip.weightLimitGrams;
-
-              return Card(
-                elevation: 4,
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => TripDetailScreen(tripId: trip.id),
+            return Stack(
+              children: [
+                CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                        child: _BrandHeader(),
                       ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                trip.name,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            // 目的や気候のタグ表示
-                            Row(
-                              children: [
-                                Chip(
-                                  label: Text(trip.purpose, style: const TextStyle(fontSize: 12)),
-                                  padding: EdgeInsets.zero,
-                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                const SizedBox(width: 4),
-                                Chip(
-                                  label: Text(trip.climate, style: const TextStyle(fontSize: 12)),
-                                  padding: EdgeInsets.zero,
-                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '出発日: ${dateFormat.format(trip.departureDate)} (${trip.durationDays}日間)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
+                    ),
+                    if (trips.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                          child: _EmptyTripsCard(
+                            onCreateTap: () => _openCreateTrip(context),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        
-                        // パッキング進捗バー
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  minHeight: 8,
-                                  backgroundColor: Colors.grey[200],
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    progressPercent == 100 ? Colors.green : Colors.blue,
+                      )
+                    else ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Text(
+                                    '次の出発',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
                                   ),
-                                ),
+                                  const Spacer(),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _openDetail(context, trips.first.id),
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(0, 32),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      '詳細を見る',
+                                      style: TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              '$progressPercent%',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                              const SizedBox(height: 8),
+                              BoardingPassHeroCard(
+                                trip: trips.first,
+                                settings: settings,
+                                onTap: () =>
+                                    _openDetail(context, trips.first.id),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // 重量表示
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '総重量: ${(totalWeight / 1000).toStringAsFixed(2)} kg',
+                      ),
+                      if (trips.length > 1) ...[
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(20, 24, 20, 10),
+                            child: Text(
+                              'その他の旅行',
                               style: TextStyle(
-                                fontSize: 14,
-                                color: isOverWeight ? Colors.red : Colors.grey[700],
-                                fontWeight: isOverWeight ? FontWeight.bold : FontWeight.normal,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
                               ),
                             ),
-                            if (trip.weightLimitGrams > 0)
-                              Text(
-                                '制限: ${(trip.weightLimitGrams / 1000).toStringAsFixed(1)} kg',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
-                        
-                        // 削除ボタン
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                              onPressed: () {
-                                _confirmDelete(context, provider, trip);
-                              },
-                            ),
-                          ],
-                        )
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverList.separated(
+                            itemCount: trips.length - 1,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, idx) {
+                              final trip = trips[idx + 1];
+                              return _CompactTripCard(
+                                trip: trip,
+                                settings: settings,
+                                onTap: () => _openDetail(context, trip.id),
+                                onSaveAsTemplate: () => _saveAsTemplate(
+                                  context,
+                                  trip,
+                                  templateProvider,
+                                  settings.isPro,
+                                ),
+                                onDelete: () => _confirmDelete(
+                                  context,
+                                  tripProvider,
+                                  trip,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       ],
+                    ],
+                    if (!settings.isPro)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                          child: HomeTravelSupportSection(
+                            nextTrip: trips.isEmpty ? null : trips.first,
+                          ),
+                        ),
+                      ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: 98),
+                    ),
+                  ],
+                ),
+                Positioned(
+                  right: 20,
+                  bottom: 16,
+                  child: FloatingActionButton.extended(
+                    heroTag: 'create_trip_fab',
+                    backgroundColor: AppColors.oceanBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 3,
+                    onPressed: () => _openCreateTrip(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text(
+                      '新しい旅を作成',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => const CreateTripScreen(),
-            ),
-          );
-        },
-        child: const Icon(Icons.add),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  void _confirmDelete(BuildContext context, TripProvider provider, Trip trip) {
-    showDialog(
+  void _openCreateTrip(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+    );
+  }
+
+  void _openDetail(BuildContext context, String tripId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TripDetailScreen(tripId: tripId)),
+    );
+  }
+
+  Future<void> _saveAsTemplate(
+    BuildContext context,
+    Trip trip,
+    TemplateProvider templateProvider,
+    bool isPro,
+  ) async {
+    if (!templateProvider.canAddMore(isPro)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('無料プランはテンプレート3件までです。設定タブのProで無制限保存できます'),
+        ),
+      );
+      return;
+    }
+    await templateProvider.saveTripAsTemplate(trip);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('「${trip.name}」をテンプレートに保存しました')),
+      );
+    }
+  }
+
+  void _confirmDelete(
+    BuildContext context,
+    TripProvider provider,
+    Trip trip,
+  ) {
+    showDialog<void>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('旅行の削除'),
           content: Text('「${trip.name}」を削除してもよろしいですか？\nこの操作は取り消せません。'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('キャンセル'),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text(
+                'キャンセル',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
             ),
             TextButton(
               onPressed: () {
                 provider.deleteTrip(trip.id);
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('「${trip.name}」を削除しました')),
                 );
               },
-              child: const Text('削除', style: TextStyle(color: Colors.red)),
+              child: const Text(
+                '削除',
+                style: TextStyle(color: AppColors.coralRed),
+              ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _BrandHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.oceanBlueSoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(
+            Icons.luggage_outlined,
+            size: 20,
+            color: AppColors.oceanBlue,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Text(
+          'PackWise',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: AppColors.oceanBlue,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.cardWhite,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 3.5,
+                backgroundColor: AppColors.travelMint,
+              ),
+              SizedBox(width: 6),
+              Text(
+                'オフライン動作',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyTripsCard extends StatelessWidget {
+  final VoidCallback onCreateTap;
+
+  const _EmptyTripsCard({required this.onCreateTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            decoration: const BoxDecoration(
+              color: AppColors.oceanBlueSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.luggage_outlined,
+              size: 34,
+              color: AppColors.oceanBlue,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'まだ旅行が登録されていません',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '目的・気候・日数を選ぶだけで\n持ち物リストと重量を自動計算します。',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 22),
+          ElevatedButton.icon(
+            onPressed: onCreateTap,
+            icon: const Icon(Icons.add),
+            label: const Text('最初の旅を作成'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactTripCard extends StatelessWidget {
+  final Trip trip;
+  final AppSettings settings;
+  final VoidCallback onTap;
+  final VoidCallback onSaveAsTemplate;
+  final VoidCallback onDelete;
+
+  const _CompactTripCard({
+    required this.trip,
+    required this.settings,
+    required this.onTap,
+    required this.onSaveAsTemplate,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFormat = DateFormat('M/d', 'ja_JP');
+    final isOverWeight = trip.isOverWeight;
+    final isDone = trip.progressPercent == 100 && trip.totalItemCount > 0;
+    final overGrams = (trip.totalWeightGrams - trip.weightLimitGrams).abs();
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          decoration: BoxDecoration(
+            color: AppColors.cardWhite,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      trip.name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isOverWeight)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.coralRedSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${settings.formatWeight(overGrams, decimals: 1)} 超過',
+                        style: tabularStyle(
+                          const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.coralRed,
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (isDone)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.travelMintSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        '準備完了',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.travelMint,
+                        ),
+                      ),
+                    ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(
+                      Icons.more_horiz,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    onSelected: (value) {
+                      if (value == 'template') {
+                        onSaveAsTemplate();
+                      } else if (value == 'delete') {
+                        onDelete();
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'template',
+                        child: Text('テンプレートに保存'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          '削除',
+                          style: TextStyle(color: AppColors.coralRed),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Text(
+                '${dateFormat.format(trip.departureDate)} ・ ${trip.durationDays}日間',
+                style: tabularStyle(
+                  const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  children: [
+                    _Tag(label: trip.purpose),
+                    const SizedBox(width: 6),
+                    _Tag(label: trip.climate),
+                    const Spacer(),
+                    Text(
+                      '${trip.progressPercent}%',
+                      style: tabularStyle(
+                        TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isDone
+                              ? AppColors.travelMint
+                              : AppColors.oceanBlue,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(width: 1, height: 12, color: AppColors.cardBorder),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${settings.formatWeight(trip.totalWeightGrams, decimals: 1)}'
+                      '${trip.weightLimitGrams > 0 ? ' / ${settings.formatLimit(trip.weightLimitGrams)}' : ''}',
+                      style: tabularStyle(
+                        TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isOverWeight
+                              ? AppColors.coralRed
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String label;
+
+  const _Tag({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.subtleSurface,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+      ),
     );
   }
 }

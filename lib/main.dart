@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'src/services/db_service.dart';
-import 'src/providers/trip_provider.dart';
-import 'src/screens/trip_list_screen.dart';
+import 'package:provider/provider.dart';
 
-void main() async {
+import 'src/providers/settings_provider.dart';
+import 'src/providers/template_provider.dart';
+import 'src/providers/trip_provider.dart';
+import 'src/screens/main_shell_screen.dart';
+import 'src/services/db_service.dart';
+import 'src/services/settings_service.dart';
+import 'src/services/template_service.dart';
+import 'src/theme/app_theme.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 日本語ロケール（日付表示用）の初期化
@@ -15,9 +21,25 @@ void main() async {
   final dbService = DbService();
   await dbService.init();
 
+  final templateService = TemplateService();
+  await templateService.init();
+
+  final settingsService = SettingsService();
+  await settingsService.init();
+
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => TripProvider(dbService)..loadTrips(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => TripProvider(dbService)..loadTrips(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => TemplateProvider(templateService)..loadTemplates(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(settingsService)..loadSettings(),
+        ),
+      ],
       child: const MyApp(),
     ),
   );
@@ -31,26 +53,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'PackWise - スマートな持ち物リスト',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        primaryColor: Colors.blue,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        primaryColor: Colors.blue,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      themeMode: ThemeMode.system,
-      home: const TripListScreen(),
+      theme: AppTheme.lightTheme,
+      home: const MainShellScreen(),
     );
   }
 }
