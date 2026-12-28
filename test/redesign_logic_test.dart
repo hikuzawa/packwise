@@ -43,7 +43,7 @@ void main() {
 
       expect(templates[1].name, '海外LCC 7kg');
       expect(templates[1].totalItemCount, 22);
-      expect(templates[1].totalWeightGrams, 6200);
+      expect(templates[1].totalWeightGrams, 6150);
       expect(templates[1].totalWeightGrams <= templates[1].weightLimitGrams, isTrue);
 
       expect(templates[2].name, '防災リュック');
