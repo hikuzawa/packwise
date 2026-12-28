@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_settings.dart';
@@ -6,22 +7,26 @@ import '../providers/settings_provider.dart';
 import '../providers/template_provider.dart';
 import '../providers/trip_provider.dart';
 import '../services/csv_service.dart';
+import '../services/pro_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pro_upgrade_card.dart';
 import '../widgets/weight_limit_sheet.dart';
 
-/// 設定画面（独立版・CSVバックアップ版 / 画面6準拠）。
+/// 設定画面（独立版・CSVバックアップ・StoreKit IAP 連携）。
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final pro = context.watch<ProController>();
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Consumer3<SettingsProvider, TripProvider, TemplateProvider>(
           builder: (context, settingsProvider, tripProvider, templateProvider, _) {
             final settings = settingsProvider.settings;
+            final isPro = pro.isPro;
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -94,9 +99,12 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 ProUpgradeCard(
-                  isPro: settings.isPro,
-                  onUpgradeTap: () => _showProSheet(context, settingsProvider),
-                  onRestoreTap: () => _handleRestore(context),
+                  isPro: isPro,
+                  priceLabel: pro.priceLabel,
+                  isBusy: pro.isBusy,
+                  statusMessage: pro.statusMessage,
+                  onUpgradeTap: pro.buyPro,
+                  onRestoreTap: pro.restorePurchases,
                 ),
                 const SizedBox(height: 22),
                 const _SectionHeading('表示・パッキング設定'),
@@ -202,18 +210,18 @@ class SettingsScreen extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: settings.isPro
+                              color: isPro
                                   ? AppColors.travelMintSoft
                                   : AppColors.subtleSurface,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              settings.isPro ? 'OFF（Pro有効）' : 'ON（Proで非表示）',
+                              isPro ? 'OFF（Pro有効）' : 'ON（Proで非表示）',
                               softWrap: false,
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: settings.isPro
+                                color: isPro
                                     ? AppColors.travelMint
                                     : AppColors.textSecondary,
                               ),
@@ -315,7 +323,7 @@ class SettingsScreen extends StatelessWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (!settings.isPro) ...[
+                          if (!isPro) ...[
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
@@ -346,7 +354,8 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => _exportCsv(
                         context,
                         tripProvider,
-                        settings.isPro,
+                        isPro,
+                        pro.priceLabel,
                       ),
                     ),
                     const Divider(height: 1),
@@ -363,6 +372,7 @@ class SettingsScreen extends StatelessWidget {
                         tripProvider,
                         templateProvider,
                         settingsProvider,
+                        isPro,
                       ),
                     ),
                   ],
@@ -379,13 +389,7 @@ class SettingsScreen extends StatelessWidget {
                         size: 18,
                         color: AppColors.textSecondary,
                       ),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('ストア公開後にレビュー画面を開けます'),
-                          ),
-                        );
-                      },
+                      onTap: () => _requestReview(context),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
@@ -439,7 +443,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            'v1.0.0',
+                            'v1.1.0',
                             style: tabularStyle(
                               const TextStyle(
                                 fontSize: 13.5,
@@ -478,11 +482,12 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     TripProvider tripProvider,
     bool isPro,
+    String priceLabel,
   ) async {
     if (!isPro) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('CSVバックアップ書き出しは PackWise Pro（買い切り ¥480）で利用できます'),
+        SnackBar(
+          content: Text('CSVバックアップ書き出しは PackWise Pro（買い切り $priceLabel）で利用できます'),
         ),
       );
       return;
@@ -498,60 +503,21 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  void _showProSheet(BuildContext context, SettingsProvider provider) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'PackWise Pro（買い切り ¥480）',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'サブスクなしの買い切りプランです。App Store の課金設定完了後に本番購入が有効になります。\n'
-                '（プレビュー確認用として、下のボタンからPro状態を切り替えることもできます）',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton(
-                onPressed: () {
-                  provider.setProStatus(true);
-                  Navigator.of(sheetContext).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Proモード（プレビュー）を有効化しました。PRカードを非表示にしました'),
-                    ),
-                  );
-                },
-                child: const Text('Proを有効化（プレビュー）'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _handleRestore(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('App Store の購入復元はリリースビルドで有効になります'),
-      ),
-    );
+  Future<void> _requestReview(BuildContext context) async {
+    try {
+      final review = InAppReview.instance;
+      if (await review.isAvailable()) {
+        await review.requestReview();
+        return;
+      }
+    } catch (_) {
+      // シミュレータ・ストア未公開環境ではフォールバック表示
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ストア公開後にレビュー画面を開けます')),
+      );
+    }
   }
 
   void _confirmResetAll(
@@ -559,13 +525,15 @@ class SettingsScreen extends StatelessWidget {
     TripProvider tripProvider,
     TemplateProvider templateProvider,
     SettingsProvider settingsProvider,
+    bool keepPro,
   ) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('すべてのデータを初期化'),
         content: const Text(
-          '登録済みの旅行データ・カスタムテンプレート・設定を初期状態に戻します。よろしいですか？',
+          '登録済みの旅行データ・カスタムテンプレート・設定を初期状態に戻します。よろしいですか？\n'
+          '（PackWise Pro の購入状態は保持されます）',
         ),
         actions: [
           TextButton(
@@ -580,6 +548,9 @@ class SettingsScreen extends StatelessWidget {
               await tripProvider.clearAllTrips();
               await templateProvider.resetTemplates();
               await settingsProvider.resetSettings();
+              if (keepPro) {
+                await settingsProvider.setProStatus(true);
+              }
               if (dialogContext.mounted) {
                 Navigator.of(dialogContext).pop();
               }

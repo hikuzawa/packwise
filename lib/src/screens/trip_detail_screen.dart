@@ -11,6 +11,7 @@ import '../providers/template_provider.dart';
 import '../providers/trip_provider.dart';
 import '../services/csv_service.dart';
 import '../services/haptic_service.dart';
+import '../services/pro_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_item_sheet.dart';
 import '../widgets/affiliate_pr_cards.dart';
@@ -54,9 +55,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
         final trip = tripProvider.trips[idx];
         final settings = settingsProvider.settings;
+        final isPro = context.watch<ProController>().isPro;
         final isOverWeight = trip.isOverWeight;
         final totalWeight = trip.totalWeightGrams;
-        final showGearPr = !settings.isPro && !_gearPrDismissed && isOverWeight;
+        final showGearPr = !isPro && !_gearPrDismissed && isOverWeight;
 
         // フィルタリング後のカテゴリ分類
         final categorized = <String, List<PackingItem>>{
@@ -145,10 +147,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                       context,
                       trip,
                       templateProvider,
-                      settings.isPro,
+                      isPro,
                     );
                   } else if (value == 'csv') {
-                    await _exportSingleTripCsv(context, trip, settings.isPro);
+                    await _exportSingleTripCsv(context, trip, isPro);
                   }
                 },
                 itemBuilder: (_) => const [
@@ -349,7 +351,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         ),
                         const SizedBox(height: 16),
                       ],
-                    if (!settings.isPro) ...[
+                    if (!isPro) ...[
                       DetailJalanPrRow(trip: trip),
                       const SizedBox(height: 10),
                     ],

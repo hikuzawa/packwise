@@ -13,10 +13,13 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      # 0. Xcodeバージョンの選択
+      # 0. Xcodeバージョンの選択（GitHub Actions の更新で特定バージョンが消えても最新安定版を使用）
       - name: Select Xcode Version
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
+          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "${NEWEST:-}" ]; then
+            sudo xcode-select -s "$NEWEST/Contents/Developer"
+          fi
           xcodebuild -version
 
       # 1. コードのチェックアウト
@@ -84,10 +87,15 @@ jobs:
           cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
 
       # 6. リリース用 IPA パッケージのビルド
-      # --export-options-plist を指定して証明書を指定します
+      # --export-options-plist を指定して証明書を指定し、任意のリポジトリ変数経由で ASP / IAP 設定を注入します
       - name: Build iOS IPA
         run: |
-          flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
+          flutter build ipa --release \
+            --export-options-plist=ios/ExportOptions.plist \
+            --dart-define=AMAZON_ASSOCIATE_TAG="${{ vars.AMAZON_ASSOCIATE_TAG }}" \
+            --dart-define=JALAN_VC_SID="${{ vars.JALAN_VC_SID }}" \
+            --dart-define=JALAN_VC_PID="${{ vars.JALAN_VC_PID }}" \
+            --dart-define=PACKWISE_PRO_PRODUCT_ID="${{ vars.PACKWISE_PRO_PRODUCT_ID }}"
 
       # 7. App Store Connect (TestFlight) へのアップロード
       # AppleのAPIキー（Secretsから取得）を使って認証し、ipaをアップロードします

@@ -9,6 +9,7 @@ import '../models/trip.dart';
 /// - Amazon は固定価格・商品画像を保持せず、キーワード検索リンク + 自前アイコンのみ使用する。
 /// - 実世界サービス（旅行予約）と物理商品（トラベルギア）は App Store 3.1.3(e) 対象外で外部起動可。
 /// - UI では必ず明瞭な「PR」バッジを表示する。
+/// - アフィリエイト識別子は `--dart-define` で注入し、ソースコードに直書きしない。
 class TravelPartnerCardData {
   final String partnerLabel;
   final String title;
@@ -44,22 +45,53 @@ class GearRecommendationData {
 }
 
 abstract final class AffiliateService {
-  /// 本番リリース時に各 ASP / アソシエイトのタグを設定する。
-  static const String amazonAssociateTag = '';
+  /// `--dart-define=AMAZON_ASSOCIATE_TAG=...` で注入する Amazon アソシエイトタグ。
+  static const String amazonAssociateTag = String.fromEnvironment(
+    'AMAZON_ASSOCIATE_TAG',
+    defaultValue: '',
+  );
 
-  static Uri buildAmazonSearchUri(String keyword) {
+  /// `--dart-define=JALAN_VC_SID=...` / `JALAN_VC_PID=...` で注入するバリューコマース設定。
+  static const String jalanVcSid = String.fromEnvironment(
+    'JALAN_VC_SID',
+    defaultValue: '',
+  );
+  static const String jalanVcPid = String.fromEnvironment(
+    'JALAN_VC_PID',
+    defaultValue: '',
+  );
+
+  static Uri buildAmazonSearchUri(
+    String keyword, {
+    String? tagOverride,
+  }) {
+    final tag = (tagOverride ?? amazonAssociateTag).trim();
     final params = <String, String>{
       'k': keyword,
-      if (amazonAssociateTag.isNotEmpty) 'tag': amazonAssociateTag,
+      if (tag.isNotEmpty) 'tag': tag,
     };
     return Uri.https('www.amazon.co.jp', '/s', params);
   }
 
-  static Uri buildJalanSearchUri(String keyword) {
+  static Uri buildJalanSearchUri(
+    String keyword, {
+    String? vcSidOverride,
+    String? vcPidOverride,
+  }) {
     final cleanKeyword = keyword.trim().isEmpty ? '国内旅行' : keyword.trim();
-    return Uri.https('www.jalan.net', '/uw/uwp2011/uww2011init.do', {
+    final targetUrl = Uri.https('www.jalan.net', '/uw/uwp2011/uww2011init.do', {
       'keyword': cleanKeyword,
     });
+    final sid = (vcSidOverride ?? jalanVcSid).trim();
+    final pid = (vcPidOverride ?? jalanVcPid).trim();
+    if (sid.isNotEmpty && pid.isNotEmpty) {
+      return Uri.https('ck.jp.ap.valuecommerce.com', '/servlet/referral', {
+        'sid': sid,
+        'pid': pid,
+        'vc_url': targetUrl.toString(),
+      });
+    }
+    return targetUrl;
   }
 
   /// ホーム画面「〇〇の旅サポート (PR)」のカード群を生成する。

@@ -8,6 +8,7 @@ import '../models/packing_template.dart';
 import '../providers/settings_provider.dart';
 import '../providers/template_provider.dart';
 import '../providers/trip_provider.dart';
+import '../services/pro_controller.dart';
 import '../theme/app_theme.dart';
 import 'trip_detail_screen.dart';
 
@@ -24,6 +25,7 @@ class TemplatesScreen extends StatelessWidget {
           builder: (context, templateProvider, tripProvider, settingsProvider, _) {
             final templates = templateProvider.templates;
             final settings = settingsProvider.settings;
+            final isPro = context.watch<ProController>().isPro;
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -46,7 +48,7 @@ class TemplatesScreen extends StatelessWidget {
                       onPressed: () => _openCreateTemplateSheet(
                         context,
                         templateProvider,
-                        settings.isPro,
+                        isPro,
                       ),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('テンプレート作成'),
@@ -66,7 +68,7 @@ class TemplatesScreen extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      settings.isPro
+                      isPro
                           ? '${templates.length}件（無制限）'
                           : '${templates.length} / ${TemplateProvider.freeLimit}件',
                       style: tabularStyle(

@@ -4,12 +4,13 @@
 
 ---
 
-## 1. リデザイン概要（ブランチ: `feat/ui-redesign`）
+## 1. リデザイン概要（バージョン `1.1.0+2`）
 
 - **カラーシステム**: オーシャンブルー `#0E6BA8` / ウォームサンド `#F7F6F2` / カード白 `#FFFFFF` / 本文 `#1A222C` / 補助 `#637080` / トラベルミント `#1A936F` / コーラルレッド `#E05A47`
 - **ナビゲーション**: 下部 3 タブ（`旅行` / `テンプレート` / `設定`）の `MainShellScreen`（`IndexedStack`）
-- **収益化（案A）**: 文脈連動ネイティブ PR カード（**じゃらん** 旅行予約 ＋ **Amazon** 軽量化ギア検索リンク）と **PackWise Pro（買い切り ¥480）**。全 PR カードに `PR` バッジを明記し、Pro 有効時は完全非表示。
+- **収益化（案A）**: 文脈連動ネイティブ PR カード（**じゃらん** 旅行予約 ＋ **Amazon** 軽量化ギア検索リンク）と **PackWise Pro（買い切り ¥480・StoreKit `in_app_purchase` 連携）**。ASP タグ（`AMAZON_ASSOCIATE_TAG` / `JALAN_VC_SID` / `JALAN_VC_PID` / `PACKWISE_PRO_PRODUCT_ID`）は `--dart-define` で注入し、ソースコードに直書きしません。
 - **バックアップ**: **CSV 専用**（UTF-8 BOM 付き RFC 4180 形式、`path_provider` ＋ `share_plus` 共有シート）。
+- **レビュー導線**: `in_app_review` によるネイティブ App Store レビュー呼び出し。
 - **既存互換**: Hive 手動 `TypeAdapter`（`PackingItem`=0, `Trip`=1）および `DbService` / `TripProvider` の既存公開APIを維持。
 
 ---
@@ -24,7 +25,8 @@
 
 ### サービス・状態管理
 - `lib/src/services/csv_service.dart`: UTF-8 BOM 付き RFC 4180 CSV 生成・共有書き出し
-- `lib/src/services/affiliate_service.dart`: じゃらん・Amazon キーワード検索 URL 生成（固定価格/画像キャッシュなし）
+- `lib/src/services/affiliate_service.dart`: じゃらん（ValueCommerce ラップ対応）・Amazon キーワード検索 URL 生成（`--dart-define` 設定対応・固定価格/画像キャッシュなし）
+- `lib/src/services/pro_controller.dart`: StoreKit 非消耗型課金（`in_app_purchase`）・購入復元・永続化コントローラー
 - `lib/src/services/template_service.dart` / `lib/src/services/settings_service.dart` / `lib/src/services/haptic_service.dart`
 - `lib/src/providers/trip_provider.dart`: 集計拡張 `TripMetrics`、`updateItemCount`、`updateWeightLimit`、`createTripFromTemplate`、`帰省`/`涼しい`/`出張` の自動生成ルール追加
 - `lib/src/providers/template_provider.dart` / `lib/src/providers/settings_provider.dart`

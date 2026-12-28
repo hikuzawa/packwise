@@ -7,6 +7,7 @@ import '../models/trip.dart';
 import '../providers/settings_provider.dart';
 import '../providers/template_provider.dart';
 import '../providers/trip_provider.dart';
+import '../services/pro_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/affiliate_pr_cards.dart';
 import '../widgets/boarding_pass_hero_card.dart';
@@ -26,6 +27,7 @@ class TripListScreen extends StatelessWidget {
           builder: (context, tripProvider, settingsProvider, templateProvider, _) {
             final trips = tripProvider.trips;
             final settings = settingsProvider.settings;
+            final isPro = context.watch<ProController>().isPro;
 
             return Stack(
               children: [
@@ -121,7 +123,7 @@ class TripListScreen extends StatelessWidget {
                                   context,
                                   trip,
                                   templateProvider,
-                                  settings.isPro,
+                                  isPro,
                                 ),
                                 onDelete: () => _confirmDelete(
                                   context,
@@ -134,7 +136,7 @@ class TripListScreen extends StatelessWidget {
                         ),
                       ],
                     ],
-                    if (!settings.isPro)
+                    if (!isPro)
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),

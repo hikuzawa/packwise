@@ -7,6 +7,7 @@ import 'src/providers/template_provider.dart';
 import 'src/providers/trip_provider.dart';
 import 'src/screens/main_shell_screen.dart';
 import 'src/services/db_service.dart';
+import 'src/services/pro_controller.dart';
 import 'src/services/settings_service.dart';
 import 'src/services/template_service.dart';
 import 'src/theme/app_theme.dart';
@@ -27,6 +28,9 @@ Future<void> main() async {
   final settingsService = SettingsService();
   await settingsService.init();
 
+  final proController = ProController(settingsService);
+  await proController.init();
+
   runApp(
     MultiProvider(
       providers: [
@@ -38,6 +42,9 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (_) => SettingsProvider(settingsService)..loadSettings(),
+        ),
+        ChangeNotifierProvider.value(
+          value: proController,
         ),
       ],
       child: const MyApp(),

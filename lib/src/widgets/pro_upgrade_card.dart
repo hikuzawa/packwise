@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// PackWise Pro（買い切り ¥480・サブスクなし）案内カード。
+/// PackWise Pro（買い切り・サブスクなし）案内カード。
 class ProUpgradeCard extends StatelessWidget {
   final bool isPro;
+  final String priceLabel;
+  final bool isBusy;
+  final String? statusMessage;
   final VoidCallback onUpgradeTap;
   final VoidCallback onRestoreTap;
 
   const ProUpgradeCard({
     super.key,
     required this.isPro,
+    this.priceLabel = '¥480',
+    this.isBusy = false,
+    this.statusMessage,
     required this.onUpgradeTap,
     required this.onRestoreTap,
   });
@@ -64,7 +70,7 @@ class ProUpgradeCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    isPro ? '有効化済み' : '買い切り ¥480・サブスクなし',
+                    isPro ? '有効化済み' : '買い切り $priceLabel・サブスクなし',
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 10.5,
@@ -90,13 +96,22 @@ class ProUpgradeCard extends StatelessWidget {
                 if (!isPro) ...[
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: onUpgradeTap,
-                    child: const Text('Proにアップグレード'),
+                    onPressed: isBusy ? null : onUpgradeTap,
+                    child: isBusy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Proにアップグレード'),
                   ),
                   const SizedBox(height: 4),
                   Center(
                     child: TextButton(
-                      onPressed: onRestoreTap,
+                      onPressed: isBusy ? null : onRestoreTap,
                       child: const Text(
                         '購入を復元',
                         style: TextStyle(
@@ -114,6 +129,18 @@ class ProUpgradeCard extends StatelessWidget {
                       fontSize: 13,
                       color: AppColors.travelMint,
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (statusMessage != null && statusMessage!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    statusMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
                     ),
                   ),
                 ],

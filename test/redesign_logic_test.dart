@@ -6,6 +6,8 @@ import 'package:packwise/src/models/trip.dart';
 import 'package:packwise/src/providers/trip_provider.dart';
 import 'package:packwise/src/services/affiliate_service.dart';
 import 'package:packwise/src/services/db_service.dart';
+import 'package:packwise/src/services/pro_controller.dart';
+import 'package:packwise/src/services/settings_service.dart';
 
 class _InMemoryDbService implements DbService {
   final Map<String, Trip> _store = {};
@@ -29,6 +31,26 @@ class _InMemoryDbService implements DbService {
   @override
   Future<void> clearAll() async {
     _store.clear();
+  }
+}
+
+class _InMemorySettingsService implements SettingsService {
+  AppSettings _settings = const AppSettings();
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  AppSettings loadSettings() => _settings;
+
+  @override
+  Future<void> saveSettings(AppSettings settings) async {
+    _settings = settings;
+  }
+
+  @override
+  Future<void> resetSettings() async {
+    _settings = const AppSettings();
   }
 }
 
@@ -103,7 +125,7 @@ void main() {
       expect(imperial.formatItemWeight(284), '10.0oz');
     });
 
-    test('AffiliateService builds keyword search URLs without hardcoded prices', () {
+    test('AffiliateService builds keyword search URLs and supports ASP tags', () {
       final trip = Trip(
         id: 't1',
         name: '札幌・小樽 冬旅',
@@ -134,6 +156,45 @@ void main() {
       );
       expect(overRecs.first.title, 'デジタル吊り下げ秤');
       expect(overRecs.first.url.host, 'www.amazon.co.jp');
+
+      final taggedAmazon = AffiliateService.buildAmazonSearchUri(
+        '圧縮袋',
+        tagOverride: 'mytag-22',
+      );
+      expect(taggedAmazon.host, 'www.amazon.co.jp');
+      expect(taggedAmazon.queryParameters['tag'], 'mytag-22');
+
+      final vcJalan = AffiliateService.buildJalanSearchUri(
+        '沖縄・那覇',
+        vcSidOverride: '12345',
+        vcPidOverride: '67890',
+      );
+      expect(vcJalan.host, 'ck.jp.ap.valuecommerce.com');
+      expect(vcJalan.path, '/servlet/referral');
+      expect(vcJalan.queryParameters['sid'], '12345');
+      expect(vcJalan.queryParameters['pid'], '67890');
+      expect(vcJalan.queryParameters['vc_url'], contains('www.jalan.net'));
+    });
+
+    test('ProController persists entitlement and handles unavailable store safely', () async {
+      final settingsService = _InMemorySettingsService();
+      final pro = ProController(settingsService, enableStoreListener: false);
+      addTearDown(pro.dispose);
+
+      await pro.init();
+      expect(pro.isPro, isFalse);
+      expect(pro.priceLabel, '¥480');
+
+      await pro.buyPro();
+      expect(pro.statusMessage, isNotNull);
+      expect(pro.isPro, isFalse);
+
+      await pro.restorePurchases();
+      expect(pro.statusMessage, isNotNull);
+
+      await pro.setProForTesting(true);
+      expect(pro.isPro, isTrue);
+      expect(settingsService.loadSettings().isPro, isTrue);
     });
   });
 }

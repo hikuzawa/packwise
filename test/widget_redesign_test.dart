@@ -13,6 +13,7 @@ import 'package:packwise/src/screens/create_trip_screen.dart';
 import 'package:packwise/src/screens/main_shell_screen.dart';
 import 'package:packwise/src/screens/trip_detail_screen.dart';
 import 'package:packwise/src/services/db_service.dart';
+import 'package:packwise/src/services/pro_controller.dart';
 import 'package:packwise/src/services/settings_service.dart';
 import 'package:packwise/src/services/template_service.dart';
 import 'package:packwise/src/theme/app_theme.dart';
@@ -93,10 +94,12 @@ class _FakeSettings implements SettingsService {
 Widget _wrapWithProviders({
   required Widget child,
   List<Trip> initialTrips = const [],
+  ProController? proController,
 }) {
   final db = _FakeDb(initialTrips);
   final tpl = _FakeTemplates();
   final settings = _FakeSettings();
+  final pro = proController ?? ProController(settings, enableStoreListener: false);
 
   return MultiProvider(
     providers: [
@@ -107,6 +110,7 @@ Widget _wrapWithProviders({
       ChangeNotifierProvider(
         create: (_) => SettingsProvider(settings)..loadSettings(),
       ),
+      ChangeNotifierProvider.value(value: pro),
     ],
     child: MaterialApp(
       theme: AppTheme.lightTheme,
@@ -159,12 +163,17 @@ void main() {
     });
   }
 
-  testWidgets('MainShell switches 3 tabs and Settings shows CSV (no JSON)', (tester) async {
+  testWidgets('MainShell switches 3 tabs, shows CSV only, and hides PR on Pro', (tester) async {
     usePhoneViewport(tester);
+    final fakeSettings = _FakeSettings();
+    final proController = ProController(fakeSettings, enableStoreListener: false);
+    addTearDown(proController.dispose);
+
     await tester.pumpWidget(
       _wrapWithProviders(
         child: const MainShellScreen(),
         initialTrips: [_sampleOverweightTrip()],
+        proController: proController,
       ),
     );
     await tester.pumpAndSettle();
@@ -187,12 +196,12 @@ void main() {
     expect(find.text('CSV書き出し・バックアップ'), findsOneWidget);
     expect(find.text('CSVバックアップ書き出し'), findsOneWidget);
     expect(find.textContaining('JSON'), findsNothing);
+    expect(find.textContaining('プレビュー'), findsNothing);
     expect(find.text('予約・ギアPR表示'), findsOneWidget);
+    expect(find.text('ON（Proで非表示）'), findsOneWidget);
 
-    // プレビューで Pro 有効化 → PR 表示が OFF になる
-    await tester.tap(find.text('Proにアップグレード'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Proを有効化（プレビュー）'));
+    // StoreKit 経由で Pro が解放された状態を検証
+    await proController.setProForTesting(true);
     await tester.pumpAndSettle();
     expect(find.text('OFF（Pro有効）'), findsOneWidget);
 
