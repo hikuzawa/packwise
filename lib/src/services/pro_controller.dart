@@ -21,7 +21,7 @@ enum ProStatusCode {
   purchaseCanceled,
 }
 
-/// 非消耗型・買い切りプラン「PackWise Pro（¥480 / $2.99）」の StoreKit 連携コントローラー。
+/// 非消耗型・買い切りプラン「PackWise Pro（¥500 / $2.99）」の StoreKit 連携コントローラー。
 ///
 /// 解放される機能：
 /// 1. 広告・PR カードを完全非表示
@@ -42,7 +42,7 @@ class ProController extends ChangeNotifier {
     final trimmed = _envProductId.trim();
     return trimmed.isEmpty ? defaultProductId : trimmed;
   }
-  static const String fallbackPriceLabel = '¥480';
+  static const String fallbackPriceLabel = '¥500';
   static const String fallbackPriceLabelEn = '\$2.99';
 
   final SettingsService _settingsService;

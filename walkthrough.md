@@ -8,7 +8,7 @@
 
 - **カラーシステム**: オーシャンブルー `#0E6BA8` / ウォームサンド `#F7F6F2` / カード白 `#FFFFFF` / 本文 `#1A222C` / 補助 `#637080` / トラベルミント `#1A936F` / コーラルレッド `#E05A47`
 - **ナビゲーション**: 下部 3 タブ（`旅行` / `テンプレート` / `設定`）の `MainShellScreen`（`IndexedStack`）
-- **収益化（案A）**: 文脈連動ネイティブ PR カード（**じゃらん** 旅行予約 ＋ **Amazon** 軽量化ギア検索リンク）と **PackWise Pro（買い切り ¥480・StoreKit `in_app_purchase` 連携）**。ASP タグ（`AMAZON_ASSOCIATE_TAG` / `JALAN_VC_SID` / `JALAN_VC_PID` / `PACKWISE_PRO_PRODUCT_ID`）は `--dart-define` で注入し、ソースコードに直書きしません。
+- **収益化（案A）**: 文脈連動ネイティブ PR カード（**じゃらん** 旅行予約 ＋ **Amazon** 軽量化ギア検索リンク）と **PackWise Pro（買い切り ¥500・StoreKit `in_app_purchase` 連携）**。ASP タグ（`AMAZON_ASSOCIATE_TAG` / `JALAN_VC_SID` / `JALAN_VC_PID` / `PACKWISE_PRO_PRODUCT_ID`）は `--dart-define` で注入し、ソースコードに直書きしません。
 - **バックアップ**: **CSV 専用**（UTF-8 BOM 付き RFC 4180 形式、`path_provider` ＋ `share_plus` 共有シート）。
 - **レビュー導線**: `in_app_review` によるネイティブ App Store レビュー呼び出し。
 - **既存互換**: Hive 手動 `TypeAdapter`（`PackingItem`=0, `Trip`=1）および `DbService` / `TripProvider` の既存公開APIを維持。

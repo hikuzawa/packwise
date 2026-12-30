@@ -15,7 +15,7 @@ class ProUpgradeCard extends StatelessWidget {
   const ProUpgradeCard({
     super.key,
     required this.isPro,
-    this.priceLabel = '¥480',
+    this.priceLabel = '¥500',
     this.isBusy = false,
     this.statusMessage,
     required this.onUpgradeTap,

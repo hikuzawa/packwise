@@ -274,7 +274,7 @@ void main() {
       expect(ProController.defaultProductId, 'com.hikuzawa.packwise.pro');
       expect(ProController.productId, 'com.hikuzawa.packwise.pro');
       expect(pro.isPro, isFalse);
-      expect(pro.priceLabel, '¥480');
+      expect(pro.priceLabel, '¥500');
       expect(pro.localizedPriceLabel(AppL10n.en), '\$2.99');
 
       await pro.buyPro();
